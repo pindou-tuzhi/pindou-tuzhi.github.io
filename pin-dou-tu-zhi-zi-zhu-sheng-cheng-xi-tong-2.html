@@ -1,0 +1,1361 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>拼豆图纸生成器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#eef1f6; --surface:#ffffff; --surface2:#f6f8fb; --ink:#17202e; --ink2:#5b6a7f;
+        --line:#dde4ee; --blue:#1777e6; --blue-dark:#0f5fc4; --red:#e8443a; --red-soft:#fdecea;
+        --green:#1d9e62; --green-soft:#e5f6ee; --amber:#b97a0c; --amber-soft:#fdf3e0;
+        --dark:#131c2b; --shadow:0 6px 24px rgba(23,32,46,.08); --radius:16px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d1219; --surface:#161e2a; --surface2:#1b2534; --ink:#eef2f8; --ink2:#9fb0c4;
+          --line:#2a3648; --blue:#3f8df0; --blue-dark:#2f74d6; --red:#ff6a5e; --red-soft:#3a2321;
+          --green:#35c37f; --green-soft:#173327; --amber:#e0a83e; --amber-soft:#38300f;
+          --dark:#0a0f16; --shadow:0 6px 24px rgba(0,0,0,.4);
+        }
+      }
+      html{ -webkit-text-size-adjust:100%; }
+      body{ margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+        padding-bottom:92px; }
+      button{ font-family:inherit; cursor:pointer; }
+      input,select,textarea{ font-family:inherit; }
+      .wrap{ max-width:1060px; margin:0 auto; padding:0 14px; }
+
+      /* 顶栏 */
+      .topbar{ position:sticky; top:0; z-index:40; background:var(--surface); border-bottom:1px solid var(--line); }
+      .topbar-in{ display:flex; align-items:center; gap:10px; padding:10px 0; }
+      .logo{ display:flex; align-items:center; gap:10px; min-width:0; }
+      .logo svg{ flex:none; }
+      .logo-name{ font-size:19px; font-weight:900; letter-spacing:.5px; white-space:nowrap; }
+      .logo-sub{ font-size:11px; color:var(--ink2); white-space:nowrap; }
+      .top-actions{ margin-left:auto; display:flex; gap:8px; flex:none; }
+      .btn{ border:1px solid var(--line); background:var(--surface); color:var(--ink);
+        border-radius:10px; padding:8px 16px; font-size:14px; font-weight:700; line-height:1.2; }
+      .btn:active{ transform:translateY(1px); }
+      .btn-dark{ background:var(--dark); color:#fff; border-color:var(--dark); }
+      .btn-blue{ background:var(--blue); color:#fff; border-color:var(--blue); }
+      .btn-blue:hover{ background:var(--blue-dark); }
+      .btn-red{ background:var(--red); color:#fff; border-color:var(--red); }
+      .btn-block{ width:100%; padding:13px 16px; font-size:16px; border-radius:12px; }
+      .btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+      /* 状态条 */
+      .statusbar{ margin-top:10px; border-radius:var(--radius); padding:10px 14px; display:flex;
+        align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; box-shadow:var(--shadow); }
+      .statusbar.free{ background:var(--amber-soft); color:var(--ink); border:1px solid var(--amber); }
+      .statusbar.member{ background:var(--green-soft); border:1px solid var(--green); }
+      .statusbar b{ font-size:15px; }
+      .statusbar .spacer{ flex:1; }
+
+      /* 卡片 */
+      .card{ background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow);
+        padding:16px; margin-top:12px; }
+      .card h2{ margin:0 0 4px; font-size:19px; font-weight:900; }
+      .card .hint{ color:var(--ink2); font-size:13px; margin:0 0 12px; line-height:1.6; }
+
+      /* 模式切换 */
+      .mode-tabs{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+      .mode-tab{ border:1px solid var(--line); background:var(--surface2); color:var(--ink2);
+        border-radius:999px; padding:9px 16px; font-size:14px; font-weight:700; min-height:2.5rem; }
+      .mode-tab.on{ background:var(--blue); border-color:var(--blue); color:#fff; }
+
+      /* 上传区 */
+      .dropzone{ border:2px dashed #b9cdf0; border-radius:14px; background:var(--surface2);
+        padding:18px 16px; text-align:center; cursor:pointer; }
+      .dropzone.drag{ border-color:var(--blue); background:var(--red-soft); }
+      .dropzone .up-ic{ width:52px; height:52px; margin:0 auto 8px; border-radius:16px; background:var(--surface);
+        display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); }
+      .dropzone p{ margin:4px 0; font-size:15px; font-weight:700; }
+      .dropzone .sub{ color:var(--blue); font-size:13px; font-weight:500; }
+      .thumbrow{ display:none; align-items:center; gap:12px; border:1px solid var(--line);
+        border-radius:12px; padding:10px; background:var(--surface2); }
+      .thumbrow img{ width:56px; height:56px; object-fit:cover; border-radius:8px; }
+      .thumbrow .fn{ font-size:13px; word-break:break-all; }
+      .thumbrow.show{ display:flex; }
+
+      .field{ margin-top:11px; }
+      .field label{ display:flex; justify-content:space-between; font-size:14px; font-weight:700; margin-bottom:6px; }
+      .field label output{ color:var(--blue); font-weight:900; }
+      .field input[type="text"], .field input[type="number"], .field input[type="password"], .field select{
+        width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:15px;
+        background:var(--surface); color:var(--ink); }
+      input[type="range"]{ width:100%; accent-color:var(--blue); min-height:2.25rem; }
+      .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+      @media (max-width:560px){ .grid2{ grid-template-columns:1fr; } }
+
+      /* 编辑器 */
+      .editor-tools{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+      .editor-tools .sep{ flex:1; }
+      .toggle{ display:inline-flex; align-items:center; gap:8px; font-size:14px; font-weight:700;
+        border:1px solid var(--line); background:var(--surface2); border-radius:999px; padding:6px 12px; min-height:2.5rem; }
+      .toggle .dot{ width:34px; height:20px; border-radius:999px; background:var(--line); position:relative; flex:none; }
+      .toggle .dot::after{ content:""; position:absolute; top:2px; left:2px; width:16px; height:16px;
+        border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+      .toggle.on .dot{ background:var(--blue); }
+      .toggle.on .dot::after{ left:16px; }
+      .canvas-scroll{ overflow:auto; border:1px solid var(--line); border-radius:12px; background:
+        repeating-conic-gradient(var(--surface2) 0% 25%, var(--surface) 0% 50%) 0 0/24px 24px;
+        max-height:70vh; padding:10px; text-align:center; }
+      #patternCanvas{ image-rendering:pixelated; touch-action:none; max-width:none; }
+      .cur-color{ display:flex; align-items:center; gap:10px; font-size:14px; font-weight:700; margin:12px 0 8px; }
+      .cur-swatch{ width:30px; height:30px; border-radius:8px; border:1px solid var(--line); }
+      .palette{ display:grid; grid-template-columns:repeat(auto-fill,minmax(46px,1fr)); gap:6px; }
+      .sw{ border:2px solid var(--line); border-radius:9px; height:44px; padding:0; position:relative;
+        font-size:10px; font-weight:700; display:flex; align-items:flex-end; justify-content:center; }
+      .sw span{ background:rgba(255,255,255,.85); color:#17202e; border-radius:4px; padding:0 3px; margin-bottom:3px; line-height:1.5; }
+      .sw.sel{ border-color:var(--blue); box-shadow:0 0 0 2px var(--blue); }
+      .sw.erase{ background:var(--surface); color:var(--ink2); align-items:center; font-size:12px; }
+      .counts-head{ display:flex; gap:16px; flex-wrap:wrap; font-size:14px; margin-bottom:10px; }
+      .counts-head b{ font-size:18px; color:var(--blue); }
+      .count-list{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+      .count-item{ display:flex; align-items:center; gap:9px; border:1px solid var(--line);
+        border-radius:10px; padding:7px 10px; font-size:13px; background:var(--surface2); }
+      .count-item .cs{ width:22px; height:22px; border-radius:6px; border:1px solid var(--line); flex:none; }
+      .count-item .cc{ font-weight:900; }
+      .count-item .cn{ margin-left:auto; color:var(--ink2); white-space:nowrap; }
+
+      /* 帮助 */
+      .help-card{ background:var(--dark); color:#e8eef7; border-radius:var(--radius); padding:18px; margin-top:14px; box-shadow:var(--shadow); }
+      .help-card h2{ margin:0 0 12px; font-size:17px; color:#fff; }
+      .help-card ol{ margin:0 0 14px; padding-left:20px; line-height:1.9; font-size:14px; color:#c3d2e6; }
+      .help-card .btn{ margin-top:8px; }
+
+      /* 价格 */
+      .tiers{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+      .tier{ border:1px solid var(--line); border-radius:12px; padding:12px 8px; text-align:center; background:var(--surface2); }
+      .tier .t-name{ font-size:14px; font-weight:700; }
+      .tier .t-note{ font-size:11px; color:var(--ink2); }
+      @media (max-width:480px){ .tiers{ grid-template-columns:1fr; } .tier{ display:flex; align-items:center; gap:10px; text-align:left; padding:10px 14px; } .tier .t-note{ margin-left:auto; } }
+
+      .msg{ border-radius:10px; padding:10px 12px; font-size:14px; margin-top:10px; display:none; line-height:1.6; }
+      .msg.ok{ display:block; background:var(--green-soft); color:var(--ink); border:1px solid var(--green); }
+      .msg.err{ display:block; background:var(--red-soft); color:var(--ink); border:1px solid var(--red); }
+
+      /* 作品 / 图纸库 */
+      .works-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+      .work-card{ border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); text-align:left; padding:0; }
+      .work-card img, .work-card canvas{ width:100%; height:130px; object-fit:contain; display:block; background:#fff; }
+      .work-card .wc-in{ padding:9px 11px; }
+      .work-card .wc-name{ font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .work-card .wc-meta{ font-size:12px; color:var(--ink2); margin-top:2px; }
+      .work-card .wc-del{ margin-top:7px; font-size:12px; color:var(--red); background:none; border:none; padding:6px 2px; min-height:2rem; font-weight:700; }
+      .empty{ text-align:center; color:var(--ink2); padding:34px 10px; font-size:14px; line-height:1.8; }
+
+      /* 管理员 */
+      .admin-locked{ border:1px dashed var(--line); border-radius:12px; padding:14px; background:var(--surface2); }
+      .code-list{ margin-top:12px; display:flex; flex-direction:column; gap:6px; max-height:340px; overflow:auto; }
+      .code-row{ display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:9px;
+        padding:6px 10px; font-size:13px; background:var(--surface2); flex-wrap:wrap; }
+      .code-row code{ font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:700; letter-spacing:.4px; }
+      .badge{ font-size:11px; font-weight:700; border-radius:999px; padding:2px 8px; }
+      .badge.day{ background:var(--amber-soft); color:var(--amber); }
+      .badge.week{ background:var(--red-soft); color:var(--red); }
+      .badge.perm{ background:var(--green-soft); color:var(--green); }
+      .badge.used{ background:var(--line); color:var(--ink2); }
+      .mini-btn{ border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:5px 10px;
+        font-size:12px; font-weight:700; min-height:2rem; }
+      .admin-stats{ display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--ink2); margin-top:10px; }
+      .admin-stats b{ color:var(--ink); }
+
+      /* 底部导航 */
+      .tabbar{ position:fixed; left:0; right:0; bottom:0; z-index:50; background:var(--surface);
+        border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+      .tabbar-in{ max-width:1060px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); }
+      .tab{ background:none; border:none; padding:8px 0 7px; display:flex; flex-direction:column; align-items:center;
+        gap:2px; font-size:12px; color:var(--ink2); font-weight:500; min-height:3.4rem; }
+      .tab svg{ width:23px; height:23px; }
+      .tab.on{ color:var(--blue); font-weight:700; }
+      .page{ display:none; }
+      .page.on{ display:block; }
+
+      /* 弹窗 */
+      .modal-mask{ position:fixed; inset:0; background:rgba(10,15,25,.55); z-index:80; display:none;
+        align-items:center; justify-content:center; padding:18px; }
+      .modal-mask.show{ display:flex; }
+      .modal{ background:var(--surface); border-radius:16px; padding:20px; width:100%; max-width:400px; box-shadow:var(--shadow); }
+      .modal h3{ margin:0 0 10px; font-size:17px; }
+      .modal p{ font-size:14px; line-height:1.7; color:var(--ink2); margin:0 0 12px; }
+      .modal input{ width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:15px;
+        background:var(--surface); color:var(--ink); margin-bottom:12px; }
+      .modal .row{ display:flex; gap:8px; }
+      .modal .row .btn{ flex:1; }
+
+      .toast{ position:fixed; left:50%; bottom:104px; transform:translateX(-50%) translateY(20px); z-index:90;
+        background:var(--dark); color:#fff; font-size:14px; padding:11px 18px; border-radius:999px;
+        opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:88vw; text-align:center; }
+      .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+      .foot-note{ text-align:center; color:var(--ink2); font-size:12px; margin:20px 0 4px; line-height:1.7; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-in">
+        <div class="logo">
+          <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="9" fill="#fff" stroke="#dde4ee"/><circle cx="11" cy="11" r="4" fill="#e8443a"/><circle cx="19" cy="11" r="4" fill="#f8c832"/><circle cx="27" cy="11" r="4" fill="#3fa34d"/><circle cx="11" cy="19" r="4" fill="#1e88e5"/><circle cx="19" cy="19" r="4" fill="#141414"/><circle cx="27" cy="19" r="4" fill="#ec407a"/><circle cx="11" cy="27" r="4" fill="#f8570c"/><circle cx="19" cy="27" r="4" fill="#7e57c2"/><circle cx="27" cy="27" r="4" fill="#00acc1"/></svg>
+          <div>
+            <div class="logo-name">拼豆图纸生成器</div>
+            <div class="logo-sub">图片 · 文字 · 二维码 一键转图纸</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-dark" id="loginBtn" type="button">登录</button>
+          <button class="btn btn-dark" id="serviceBtn" type="button">客服</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- ============ 首页 ============ -->
+      <section class="page on" id="page-home">
+        <div class="statusbar free" id="statusBar"></div>
+
+        <div class="card">
+          <h2>开始创作</h2>
+          <p class="hint">需先兑换卡密开通后才能生成图纸。开通后选择一种方式生成，生成后可以手动改颜色、查看每个色号的用量。</p>
+          <div class="mode-tabs" role="tablist">
+            <button class="mode-tab on" data-mode="image" type="button">图片转图纸</button>
+            <button class="mode-tab" data-mode="text" type="button">文字转图纸</button>
+            <button class="mode-tab" data-mode="qr" type="button">二维码转图纸</button>
+            <button class="mode-tab" data-mode="blank" type="button">空白画板</button>
+          </div>
+
+          <!-- 图片 -->
+          <div class="mode-panel" id="panel-image">
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="上传图片">
+              <div class="up-ic">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1777e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>
+              </div>
+              <p>点击上传图片，或把图片拖到这里</p>
+              <p class="sub">支持 JPG / PNG / WebP，照片、卡通图都可以</p>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" hidden />
+            <div class="thumbrow" id="thumbRow">
+              <img id="thumbImg" alt="已上传图片预览" />
+              <div>
+                <div class="fn" id="thumbName"></div>
+                <div style="font-size:12px;color:var(--ink2)">已选好，设置下面的格子数后点生成</div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="imgWidth">图纸宽度（格子数）<output id="imgWidthOut">52</output></label>
+              <input type="range" id="imgWidth" min="16" max="100" step="1" value="52" />
+            </div>
+            <div class="field">
+              <label for="imgColors">颜色数量上限</label>
+              <select id="imgColors">
+                <option value="0">不限（还原度最高）</option>
+                <option value="32">最多 32 色</option>
+                <option value="24" selected>最多 24 色（推荐）</option>
+                <option value="16">最多 16 色</option>
+                <option value="10">最多 10 色（简单图）</option>
+              </select>
+            </div>
+            <div class="field">
+              <button class="btn btn-blue btn-block" id="genImageBtn" type="button">生成拼豆图纸</button>
+            </div>
+          </div>
+
+          <!-- 文字 -->
+          <div class="mode-panel" id="panel-text" hidden>
+            <div class="field" style="margin-top:0">
+              <label for="textInput">要转成图纸的文字</label>
+              <input type="text" id="textInput" maxlength="8" placeholder="例如：福、生日快乐、LOVE" />
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="textRows">图纸高度（格子数）<output id="textRowsOut">20</output></label>
+                <input type="range" id="textRows" min="12" max="40" step="1" value="20" />
+              </div>
+              <div class="field">
+                <label for="textColor">文字颜色</label>
+                <select id="textColor"></select>
+              </div>
+            </div>
+            <div class="field">
+              <button class="btn btn-blue btn-block" id="genTextBtn" type="button">生成文字图纸</button>
+            </div>
+          </div>
+
+          <!-- 二维码 -->
+          <div class="mode-panel" id="panel-qr" hidden>
+            <div class="field" style="margin-top:0">
+              <label for="qrInput">二维码内容（网址或文字）</label>
+              <input type="text" id="qrInput" placeholder="例如：https://www.example.com 或一段文字" />
+            </div>
+            <div class="field">
+              <label for="qrColor">码点颜色</label>
+              <select id="qrColor"></select>
+            </div>
+            <div class="field">
+              <button class="btn btn-blue btn-block" id="genQrBtn" type="button">生成二维码图纸</button>
+            </div>
+            <p class="hint" style="margin-top:10px">提示：二维码图纸拼好后可以正常扫码，拼的时候注意码点颜色和底色对比要明显。</p>
+          </div>
+
+          <!-- 空白画板 -->
+          <div class="mode-panel" id="panel-blank" hidden>
+            <div class="grid2">
+              <div class="field" style="margin-top:0">
+                <label for="blankW">宽度（格）</label>
+                <input type="number" id="blankW" min="8" max="100" value="29" />
+              </div>
+              <div class="field" style="margin-top:0">
+                <label for="blankH">高度（格）</label>
+                <input type="number" id="blankH" min="8" max="100" value="29" />
+              </div>
+            </div>
+            <div class="field">
+              <button class="btn btn-blue btn-block" id="genBlankBtn" type="button">创建空白画板</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 编辑器 -->
+        <div class="card" id="editorCard" hidden>
+          <h2 id="editorTitle">图纸编辑</h2>
+          <p class="hint">点选下方颜色，再点图纸上的格子就能改色；可以拖动连续涂色。</p>
+          <div class="editor-tools">
+            <button class="toggle on" id="codeToggle" type="button">显示色号 <span class="dot"></span></button>
+            <button class="toggle on" id="gridToggle" type="button">显示网格 <span class="dot"></span></button>
+            <span class="sep"></span>
+            <button class="btn" id="saveWorkBtn" type="button">保存到作品</button>
+            <button class="btn btn-red" id="downloadBtn" type="button">下载图纸</button>
+          </div>
+          <div class="field" style="margin-top:0">
+            <label for="zoomRange">图纸大小（缩放）<output id="zoomOut">100%</output></label>
+            <input type="range" id="zoomRange" min="50" max="260" step="10" value="100" />
+          </div>
+          <div class="canvas-scroll" id="canvasScroll">
+            <canvas id="patternCanvas" width="300" height="300"></canvas>
+          </div>
+          <div class="cur-color">
+            <div class="cur-swatch" id="curSwatch"></div>
+            <span id="curLabel">当前颜色：—</span>
+          </div>
+          <div class="palette" id="palette"></div>
+
+          <h2 style="margin-top:22px">珠子用量</h2>
+          <div class="counts-head">
+            <span>总珠子数 <b id="totalBeads">0</b> 颗</span>
+            <span>共用颜色 <b id="totalColors">0</b> 种</span>
+            <span>图纸尺寸 <b id="patternSize">0 × 0</b></span>
+          </div>
+          <div class="count-list" id="countList"></div>
+        </div>
+
+        <div class="help-card">
+          <h2>使用帮助</h2>
+          <ol>
+            <li>上传图片（或输入文字、二维码），设置格子数，点生成。</li>
+            <li>生成后可以点格子手动改颜色，下方自动统计每个色号要多少颗豆。</li>
+            <li>点「下载图纸」保存带色号和用量表的高清图，照着拼就行。</li>
+            <li>没有卡密先去闲鱼购买，回来在「我的」页面输入卡密兑换即可不限次使用。</li>
+          </ol>
+          <button class="btn btn-blue btn-block" id="helpGetCard" type="button">获取卡密（去兑换）</button>
+        </div>
+        <p class="foot-note">拼豆图纸生成器 · 兑换后不限次数生成与下载</p>
+      </section>
+
+      <!-- ============ 作品 ============ -->
+      <section class="page" id="page-works">
+        <div class="card">
+          <h2>我的作品</h2>
+          <p class="hint">在编辑器里点「保存到作品」的图纸会放在这里，点任意一张可以继续编辑。</p>
+          <div class="works-grid" id="worksGrid"></div>
+          <div class="empty" id="worksEmpty">还没有保存的作品。<br />先去首页生成一张图纸，再点「保存到作品」。</div>
+        </div>
+      </section>
+
+      <!-- ============ 图纸库 ============ -->
+      <section class="page" id="page-library">
+        <div class="card">
+          <h2>图纸库</h2>
+          <p class="hint">现成的图纸模板，点一张就能打开编辑、改颜色、看用量。</p>
+          <div class="works-grid" id="libGrid"></div>
+        </div>
+      </section>
+
+      <!-- ============ 我的 ============ -->
+      <section class="page" id="page-mine">
+        <div class="card">
+          <h2 id="mineName">未登录</h2>
+          <p class="hint" id="mineStatus">当前未开通使用权限，请先兑换卡密开通后使用。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="mineLoginBtn" type="button">设置昵称</button>
+            <button class="btn" id="mineServiceBtn" type="button">联系客服</button>
+          </div>
+        </div>
+
+        <div class="card" id="redeemCard">
+          <h2>卡密兑换</h2>
+          <p class="hint">在闲鱼购买后会收到一串卡密（格式 PD-XXXX-XXXX-XX），输入下面框里点兑换，立刻开通，不限次数使用。</p>
+          <div class="tiers">
+            <div class="tier"><div class="t-name">1 天使用权</div><div class="t-note">不限次数</div></div>
+            <div class="tier"><div class="t-name">7 天使用权</div><div class="t-note">不限次数</div></div>
+            <div class="tier"><div class="t-name">永久使用权</div><div class="t-note">一次买断</div></div>
+          </div>
+          <div class="field">
+            <label for="cardInput">输入卡密</label>
+            <input type="text" id="cardInput" placeholder="例如：PD1-XXXX-XXXX-XX" autocomplete="off" style="text-transform:uppercase" />
+          </div>
+          <div class="field">
+            <button class="btn btn-red btn-block" id="redeemBtn" type="button">立即兑换</button>
+          </div>
+          <div class="msg" id="redeemMsg"></div>
+          <p class="hint" style="margin-top:12px">还没有卡密？在闲鱼下单后自动发货，卡密会发到你的闲鱼消息里，复制过来兑换即可。一张卡密只能兑换一次，请勿泄露给他人。</p>
+        </div>
+
+        <div class="card">
+          <h2>管理员后台 · 卡密生成</h2>
+          <p class="hint">卖家专用：买家在闲鱼下单后，在这里生成对应类型的卡密发给买家。</p>
+          <div class="admin-locked" id="adminLock">
+            <div class="field" style="margin-top:0">
+              <label for="adminPwd">管理员密码</label>
+              <input type="password" id="adminPwd" placeholder="输入管理员密码" autocomplete="off" />
+            </div>
+            <div class="field">
+              <button class="btn btn-dark btn-block" id="adminUnlockBtn" type="button">进入后台</button>
+            </div>
+            <div class="msg" id="adminMsg"></div>
+          </div>
+          <div id="adminPanel" hidden>
+            <div class="grid2">
+              <div class="field" style="margin-top:0">
+                <label for="genType">卡密类型</label>
+                <select id="genType">
+                  <option value="day">1 天卡</option>
+                  <option value="week">7 天卡</option>
+                  <option value="perm">永久卡</option>
+                </select>
+              </div>
+              <div class="field" style="margin-top:0">
+                <label for="genCount">生成数量</label>
+                <input type="number" id="genCount" min="1" max="100" value="10" />
+              </div>
+            </div>
+            <div class="field">
+              <button class="btn btn-blue btn-block" id="genCardsBtn" type="button">批量生成卡密</button>
+            </div>
+            <div class="admin-stats" id="adminStats"></div>
+            <div class="editor-tools" style="margin-top:12px">
+              <select id="cardFilter" style="border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--surface);color:var(--ink)">
+                <option value="all">全部卡密</option>
+                <option value="unused">只看未使用</option>
+                <option value="used">只看已使用</option>
+                <option value="day">1 天卡</option>
+                <option value="week">7 天卡</option>
+                <option value="perm">永久卡</option>
+              </select>
+              <span class="sep"></span>
+              <button class="mini-btn" id="copyAllBtn" type="button">复制全部未使用</button>
+              <button class="mini-btn" id="exportBtn" type="button">导出列表 TXT</button>
+              <button class="mini-btn" id="delUnusedBtn" type="button">删除未使用</button>
+            </div>
+            <div class="code-list" id="codeList"></div>
+            <p class="hint" style="margin-top:10px">生成后请及时复制或导出保存，发给买家时一张一张发，用过的卡密会标记「已使用」。</p>
+          </div>
+        </div>
+        <p class="foot-note">拼豆图纸生成器 · 有问题请在闲鱼联系卖家客服</p>
+      </section>
+    </main>
+
+    <!-- 底部导航 -->
+    <nav class="tabbar">
+      <div class="tabbar-in">
+        <button class="tab on" data-page="home" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+          首页
+        </button>
+        <button class="tab" data-page="works" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+          作品
+        </button>
+        <button class="tab" data-page="library" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          图纸库
+        </button>
+        <button class="tab" data-page="mine" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          我的
+        </button>
+      </div>
+    </nav>
+
+    <!-- 登录弹窗 -->
+    <div class="modal-mask" id="loginModal">
+      <div class="modal">
+        <h3>设置昵称</h3>
+        <p>填一个昵称方便区分作品，不需要注册账号。</p>
+        <input type="text" id="nickInput" maxlength="12" placeholder="例如：小豆子" />
+        <div class="row">
+          <button class="btn" id="loginCancel" type="button">取消</button>
+          <button class="btn btn-blue" id="loginOk" type="button">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 客服弹窗 -->
+    <div class="modal-mask" id="serviceModal">
+      <div class="modal">
+        <h3>联系客服</h3>
+        <p>购买卡密、兑换失败、图纸生成有问题，都可以在闲鱼里找到你的订单，点「联系卖家」直接私信客服，一般当天回复。</p>
+        <p>兑换小提示：卡密要完整复制，注意不要带空格；1 天卡前缀 PD1、7 天卡前缀 PD7、永久卡前缀 PDP。</p>
+        <div class="row">
+          <button class="btn btn-blue" id="serviceClose" type="button">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+'use strict';
+/* ================= 拼豆色板（色号 + 颜色） ================= */
+var PALETTE = [
+['H1','#FFFFFF'],['H2','#F4F4F4'],['H3','#E3E3E3'],['H4','#C9C9C9'],['H5','#A8A8A8'],
+['H6','#7D7D7D'],['H7','#2B2B2B'],['H8','#555555'],['H9','#8A7F70'],['H10','#EFE9DC'],
+['A1','#FDF6C9'],['A2','#FCE94F'],['A3','#F9D616'],['A4','#F5A623'],['A5','#F2762E'],
+['A6','#E8551D'],['A7','#FBD38D'],['A8','#F6AD55'],['A9','#DD6B20'],['A10','#FFF3D6'],
+['B1','#C6F6D5'],['B2','#9AE6B4'],['B3','#48BB78'],['B4','#2F855A'],['B5','#276749'],
+['B6','#68D391'],['B7','#38A169'],['B8','#1D5C3F'],['B9','#D9F99D'],['B10','#84CC16'],
+['C1','#D6F0FD'],['C2','#90CDF4'],['C3','#4299E1'],['C4','#2B6CB0'],['C5','#1A365D'],
+['C6','#63B3ED'],['C7','#3182CE'],['C8','#2C5282'],['C9','#76E4F7'],['C10','#00A3C4'],
+['D1','#E9D8FD'],['D2','#D6BCFA'],['D3','#9F7AEA'],['D4','#6B46C1'],['D5','#553C9A'],
+['D6','#B794F4'],['D7','#44337A'],['D8','#FAF5FF'],
+['E1','#FFF0F3'],['E2','#FED7E2'],['E3','#FBB6CE'],['E4','#F687B3'],['E5','#ED64A6'],
+['E6','#D53F8C'],['E7','#FBD0A0'],['E8','#F6C08B'],['E9','#E0A878'],['E10','#B7791F'],
+['F1','#FED7D7'],['F2','#FEB2B2'],['F3','#FC8181'],['F4','#F56565'],['F5','#E53E3E'],
+['F6','#C53030'],['F7','#9B2C2C'],['F8','#822727'],['F9','#E03131'],['F10','#B91C1C'],
+['G1','#EFE6DD'],['G2','#D9C3A9'],['G3','#B08968'],['G4','#8D6E63'],['G5','#6D4C41'],
+['G6','#4E342E'],['G7','#3E2723'],['G8','#5D4037']
+];
+var PAL = PALETTE.map(function(p){
+var n = parseInt(p[1].slice(1), 16);
+return { code:p[0], hex:p[1], r:(n>>16)&255, g:(n>>8)&255, b:n&255};
+});
+var CODE2IDX = {};
+PAL.forEach(function(c,i){ CODE2IDX[c.code]=i;});
+function nearestColor(r,g,b){
+var best=0, bd=Infinity;
+for(var i=0;i<PAL.length;i++){
+var c=PAL[i], dr=r-c.r, dg=g-c.g, db=b-c.b;
+var d=dr*dr*0.30+dg*dg*0.59+db*db*0.11;
+if(d<bd){ bd=d; best=i;}
+}
+return best;
+}
+function textOn(hex){
+var n=parseInt(hex.slice(1),16), r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+return (0.299*r+0.587*g+0.114*b) > 150? '#333': '#fff';
+}
+
+/* ================= 状态（仅本次打开期间有效） ================= */
+var FREE_LIMIT = 0;
+var state = {
+nickname:'', memberType:null, memberExpire:0,
+freeUsed:0, pattern:null, paintIdx:CODE2IDX['F9'],
+showCode:true, showGrid:true, zoom:100,
+works:[], cards:[], usedCodes:{}, admin:false
+};
+var TYPE_INFO = {
+day:{ prefix:'PD1', name:'1 天卡', days:1},
+week:{ prefix:'PD7', name:'7 天卡', days:7},
+perm:{ prefix:'PDP', name:'永久卡', days:0}
+};
+function isMember(){
+if(state.memberType==='perm') return true;
+if(state.memberType && Date.now()<state.memberExpire) return true;
+return false;
+}
+function freeLeft(){ return 0;}
+function canGenerate(){
+return isMember();
+}
+function consumeFree(){ /* 无免费试用，未开通不能生成 */ }
+
+/* ================= 小工具 ================= */
+function $(id){ return document.getElementById(id);}
+var toastTimer=null;
+function toast(msg){
+var t=$('toast'); t.textContent=msg; t.classList.add('show');
+clearTimeout(toastTimer);
+toastTimer=setTimeout(function(){ t.classList.remove('show');},2600);
+}
+function switchPage(name){
+document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on');});
+$('page-'+name).classList.add('on');
+document.querySelectorAll('.tab').forEach(function(t){
+t.classList.toggle('on', t.getAttribute('data-page')===name);
+});
+window.scrollTo(0,0);
+}
+document.querySelectorAll('.tab').forEach(function(t){
+t.addEventListener('click', function(){ switchPage(t.getAttribute('data-page'));});
+});
+function fmtTime(ts){
+var d=new Date(ts);
+function p(x){ return (x<10?'0':'')+x;}
+return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+
+/* ================= 状态条 / 我的 ================= */
+function refreshStatus(){
+var bar=$('statusBar'), mine=$('mineStatus');
+if(isMember()){
+bar.className='statusbar member';
+var label = state.memberType==='perm'? '永久使用权已开通':
+(state.memberType==='day'?'1 天使用权':'7 天使用权')+'已开通 · 到期 '+fmtTime(state.memberExpire);
+bar.innerHTML='<b>'+label+'</b><span>生成与下载不限次数</span>';
+mine.textContent=label+'，生成与下载不限次数。';
+}else{
+bar.className='statusbar free';
+bar.innerHTML='<b>未开通</b><span>本工具需兑换卡密开通后使用，暂不提供免费试用</span><span class="spacer"></span>';
+var b=document.createElement('button');
+b.className='btn btn-red'; b.type='button'; b.textContent='去兑换卡密';
+b.addEventListener('click', function(){ switchPage('mine'); setTimeout(function(){ var rc=$('redeemCard'); if(rc) rc.scrollIntoView({behavior:'smooth',block:'start'}); },60);});
+bar.appendChild(b);
+mine.textContent='当前未开通使用权限，请先在下方兑换卡密，开通后生成与下载不限次数。';
+}
+$('mineName').textContent = state.nickname? state.nickname: '未登录';
+$('loginBtn').textContent = state.nickname? state.nickname: '登录';
+}
+
+/* ================= 登录 / 客服弹窗 ================= */
+function openModal(id){ $(id).classList.add('show');}
+function closeModal(id){ $(id).classList.remove('show');}
+$('loginBtn').addEventListener('click', function(){ $('nickInput').value=state.nickname; openModal('loginModal');});
+$('mineLoginBtn').addEventListener('click', function(){ $('nickInput').value=state.nickname; openModal('loginModal');});
+$('loginCancel').addEventListener('click', function(){ closeModal('loginModal');});
+$('loginOk').addEventListener('click', function(){
+state.nickname=$('nickInput').value.trim();
+closeModal('loginModal'); refreshStatus();
+toast(state.nickname? '昵称已设置：'+state.nickname: '已清空昵称');
+});
+$('serviceBtn').addEventListener('click', function(){ openModal('serviceModal');});
+$('mineServiceBtn').addEventListener('click', function(){ openModal('serviceModal');});
+$('serviceClose').addEventListener('click', function(){ closeModal('serviceModal');});
+$('helpGetCard').addEventListener('click', function(){ switchPage('mine');});
+document.querySelectorAll('.modal-mask').forEach(function(m){
+m.addEventListener('click', function(e){ if(e.target===m) m.classList.remove('show');});
+});
+
+/* ================= 模式切换 ================= */
+var curMode='image';
+document.querySelectorAll('.mode-tab').forEach(function(t){
+t.addEventListener('click', function(){
+curMode=t.getAttribute('data-mode');
+document.querySelectorAll('.mode-tab').forEach(function(x){ x.classList.toggle('on', x===t);});
+['image','text','qr','blank'].forEach(function(m){
+$('panel-'+m).hidden = (m!==curMode);
+});
+});
+});
+function bindRange(inputId, outId){
+var el=$(inputId);
+el.addEventListener('input', function(){ $(outId).textContent=el.value;});
+}
+bindRange('imgWidth','imgWidthOut');
+bindRange('textRows','textRowsOut');
+
+/* 颜色下拉（文字 / 二维码） */
+function fillColorSelect(sel, defCode){
+PAL.forEach(function(c){
+var o=document.createElement('option');
+o.value=c.code; o.textContent=c.code+' 号色';
+if(c.code===defCode) o.selected=true;
+sel.appendChild(o);
+});
+}
+fillColorSelect($('textColor'),'F9');
+fillColorSelect($('qrColor'),'H7');
+
+/* ================= 色板（涂色） ================= */
+function buildPalette(){
+var box=$('palette'); box.innerHTML='';
+var erase=document.createElement('button');
+erase.type='button'; erase.className='sw erase'; erase.textContent='擦除';
+erase.title='擦除（空豆）';
+erase.addEventListener('click', function(){ setPaint(-1);});
+erase.id='swErase';
+box.appendChild(erase);
+PAL.forEach(function(c,i){
+var b=document.createElement('button');
+b.type='button'; b.className='sw'; b.style.background=c.hex;
+b.innerHTML='<span>'+c.code+'</span>';
+b.title=c.code+' 号色';
+b.setAttribute('data-idx', i);
+b.addEventListener('click', function(){ setPaint(i);});
+box.appendChild(b);
+});
+setPaint(state.paintIdx);
+}
+function setPaint(idx){
+state.paintIdx=idx;
+document.querySelectorAll('#palette.sw').forEach(function(el){
+el.classList.toggle('sel', parseInt(el.getAttribute('data-idx'),10)===idx);
+});
+var er=$('swErase'); if(er) er.classList.toggle('sel', idx===-1);
+if(idx===-1){
+$('curSwatch').style.background='repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 0 0/10px 10px';
+$('curLabel').textContent='当前工具：擦除（点格子变空豆）';
+}else{
+$('curSwatch').style.background=PAL[idx].hex;
+$('curLabel').textContent='当前颜色：'+PAL[idx].code+' 号色';
+}
+}
+
+/* ================= 图纸数据与渲染 ================= */
+function setPattern(cols, rows, cells, name){
+state.pattern={ cols:cols, rows:rows, cells:cells, name:name||'未命名图纸'};
+$('editorCard').hidden=false;
+$('editorTitle').textContent=state.pattern.name;
+renderPattern();
+$('editorCard').scrollIntoView({ behavior:'smooth', block:'start'});
+}
+function fitCell(){
+var p=state.pattern; if(!p) return 16;
+var w=$('canvasScroll').clientWidth-24;
+var base=Math.max(6, Math.min(30, Math.floor(w/p.cols)));
+return Math.max(4, Math.round(base*state.zoom/100));
+}
+function renderPattern(){
+var p=state.pattern; if(!p) return;
+var cell=fitCell();
+var cv=$('patternCanvas');
+cv.width=p.cols*cell; cv.height=p.rows*cell;
+cv.style.width=cv.width+'px'; cv.style.height=cv.height+'px';
+var ctx=cv.getContext('2d');
+ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,cv.width,cv.height);
+ctx.textAlign='center'; ctx.textBaseline='middle';
+for(var y=0;y<p.rows;y++){
+for(var x=0;x<p.cols;x++){
+var idx=p.cells[y*p.cols+x];
+var px=x*cell, py=y*cell;
+if(idx>=0){
+ctx.fillStyle=PAL[idx].hex;
+ctx.fillRect(px,py,cell,cell);
+if(state.showCode && cell>=13){
+ctx.fillStyle=textOn(PAL[idx].hex);
+ctx.font='700 '+Math.max(8,Math.floor(cell*0.42))+'px sans-serif';
+ctx.fillText(PAL[idx].code, px+cell/2, py+cell/2+0.5);
+}
+}
+if(state.showGrid){
+ctx.strokeStyle='rgba(90,110,140,.28)'; ctx.lineWidth=1;
+ctx.strokeRect(px+0.5,py+0.5,cell-1,cell-1);
+}
+}
+}
+updateCounts();
+}
+function updateCounts(){
+var p=state.pattern; if(!p) return;
+var counts={}, total=0;
+for(var i=0;i<p.cells.length;i++){
+var idx=p.cells[i];
+if(idx>=0){ counts[idx]=(counts[idx]||0)+1; total++;}
+}
+$('totalBeads').textContent=total;
+$('totalColors').textContent=Object.keys(counts).length;
+$('patternSize').textContent=p.cols+' × '+p.rows;
+var list=$('countList'); list.innerHTML='';
+Object.keys(counts).map(Number).sort(function(a,b){ return counts[b]-counts[a];}).forEach(function(idx){
+var c=PAL[idx];
+var d=document.createElement('div'); d.className='count-item';
+d.innerHTML='<span class="cs" style="background:'+c.hex+'"></span><span class="cc">'+c.code+'</span><span class="cn">'+counts[idx]+' 颗</span>';
+list.appendChild(d);
+});
+if(total===0) list.innerHTML='<div style="color:var(--ink2);font-size:13px">画板是空的，在上面涂色后这里会统计用量。</div>';
+}
+/* 涂色 */
+(function(){
+var cv=$('patternCanvas'), painting=false;
+function paintAt(e){
+if(!isMember()) return;
+var p=state.pattern; if(!p) return;
+var rect=cv.getBoundingClientRect();
+var cell=cv.width/p.cols;
+var x=Math.floor((e.clientX-rect.left)/ (rect.width/p.cols));
+var y=Math.floor((e.clientY-rect.top)/ (rect.height/p.rows));
+if(x<0||y<0||x>=p.cols||y>=p.rows) return;
+var i=y*p.cols+x;
+if(p.cells[i]!==state.paintIdx){
+p.cells[i]=state.paintIdx;
+renderPattern();
+}
+}
+cv.addEventListener('pointerdown', function(e){ painting=true; cv.setPointerCapture(e.pointerId); paintAt(e); e.preventDefault();});
+cv.addEventListener('pointermove', function(e){ if(painting) paintAt(e);});
+cv.addEventListener('pointerup', function(){ painting=false;});
+cv.addEventListener('pointercancel', function(){ painting=false;});
+})();
+$('codeToggle').addEventListener('click', function(){
+state.showCode=!state.showCode; this.classList.toggle('on', state.showCode); renderPattern();
+});
+$('gridToggle').addEventListener('click', function(){
+state.showGrid=!state.showGrid; this.classList.toggle('on', state.showGrid); renderPattern();
+});
+$('zoomRange').addEventListener('input', function(){
+state.zoom=parseInt(this.value,10); $('zoomOut').textContent=state.zoom+'%'; renderPattern();
+});
+window.addEventListener('resize', function(){ if(state.pattern) renderPattern();});
+
+/* ================= 生成：图片 ================= */
+var uploadedImg=null, uploadedName='';
+var dz=$('dropzone'), fi=$('fileInput');
+dz.addEventListener('click', function(){ fi.click();});
+dz.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); fi.click();}});
+['dragover','dragenter'].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add('drag');});});
+['dragleave','drop'].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove('drag');});});
+dz.addEventListener('drop', function(e){
+var f=e.dataTransfer.files && e.dataTransfer.files[0];
+if(f) loadFile(f);
+});
+fi.addEventListener('change', function(){ if(fi.files[0]) loadFile(fi.files[0]);});
+function loadFile(f){
+if(!/^image\//.test(f.type)){ toast('请选择图片文件'); return;}
+var url=URL.createObjectURL(f);
+var img=new Image();
+img.onload=function(){
+uploadedImg=img; uploadedName=f.name;
+$('thumbImg').src=url; $('thumbName').textContent=f.name;
+$('thumbRow').classList.add('show');
+toast('图片已选好，点「生成拼豆图纸」');
+};
+img.onerror=function(){ toast('图片读取失败，换一张试试');};
+img.src=url;
+}
+function guardGenerate(){
+if(canGenerate()) return true;
+toast('请先兑换卡密开通后使用');
+switchPage('mine');
+setTimeout(function(){ var rc=$('redeemCard'); if(rc) rc.scrollIntoView({behavior:'smooth',block:'start'}); var inp=$('cardInput'); if(inp) inp.focus(); },80);
+return false;
+}
+function guardEdit(){
+if(isMember()) return true;
+toast('请先兑换卡密开通后使用');
+switchPage('mine');
+setTimeout(function(){ var rc=$('redeemCard'); if(rc) rc.scrollIntoView({behavior:'smooth',block:'start'}); },80);
+return false;
+}
+$('genImageBtn').addEventListener('click', function(){
+if(!guardGenerate()) return;
+if(!uploadedImg){ toast('请先上传一张图片'); return;}
+var cols=parseInt($('imgWidth').value,10);
+var rows=Math.max(8, Math.min(120, Math.round(cols*uploadedImg.naturalHeight/uploadedImg.naturalWidth)));
+var sc=document.createElement('canvas'); sc.width=cols; sc.height=rows;
+var sctx=sc.getContext('2d');
+sctx.fillStyle='#ffffff'; sctx.fillRect(0,0,cols,rows);
+sctx.drawImage(uploadedImg,0,0,cols,rows);
+var data;
+try{ data=sctx.getImageData(0,0,cols,rows).data;}
+catch(err){ toast('图片读取失败，换一张试试'); return;}
+var cells=new Array(cols*rows);
+for(var i=0;i<cols*rows;i++){
+var a=data[i*4+3];
+if(a<110){ cells[i]=-1;}
+else cells[i]=nearestColor(data[i*4],data[i*4+1],data[i*4+2]);
+}
+var limit=parseInt($('imgColors').value,10);
+if(limit>0) cells=limitColors(cells, limit);
+consumeFree(); refreshStatus();
+setPattern(cols, rows, cells, uploadedName? uploadedName.replace(/\.[^.]+$/,''): '图片图纸');
+toast('图纸已生成，向下滑动查看和编辑');
+});
+function limitColors(cells, limit){
+var counts={};
+cells.forEach(function(idx){ if(idx>=0) counts[idx]=(counts[idx]||0)+1;});
+var used=Object.keys(counts).map(Number).sort(function(a,b){ return counts[b]-counts[a];});
+if(used.length<=limit) return cells;
+var keep=used.slice(0,limit), drop=used.slice(limit);
+var remap={};
+drop.forEach(function(d){
+var best=keep[0], bd=Infinity;
+keep.forEach(function(k){
+var dr=PAL[d].r-PAL[k].r, dg=PAL[d].g-PAL[k].g, db=PAL[d].b-PAL[k].b;
+var dist=dr*dr+dg*dg+db*db;
+if(dist<bd){ bd=dist; best=k;}
+});
+remap[d]=best;
+});
+return cells.map(function(idx){ return (idx>=0 && remap[idx]!==undefined)? remap[idx]: idx;});
+}
+
+/* ================= 生成：文字 ================= */
+$('genTextBtn').addEventListener('click', function(){
+if(!guardGenerate()) return;
+var text=$('textInput').value.trim();
+if(!text){ toast('请先输入文字'); return;}
+var rows=parseInt($('textRows').value,10);
+var tc=document.createElement('canvas');
+var tctx=tc.getContext('2d');
+var fs=100;
+tctx.font='900 '+fs+'px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+var tw=tctx.measureText(text).width;
+var cols=Math.max(8, Math.round(rows*tw/fs*1.06));
+if(cols>140){ toast('文字太长了，换短一点或调小高度'); return;}
+tc.width=cols; tc.height=rows;
+tctx.fillStyle='#ffffff'; tctx.fillRect(0,0,cols,rows);
+tctx.fillStyle='#000000'; tctx.textAlign='center'; tctx.textBaseline='middle';
+var fitFs=rows*0.86;
+tctx.font='900 '+fitFs+'px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+var w2=tctx.measureText(text).width;
+if(w2>cols*0.96){ fitFs=fitFs*cols*0.96/w2; tctx.font='900 '+fitFs+'px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';}
+tctx.fillText(text, cols/2, rows/2+fitFs*0.04);
+var data=tctx.getImageData(0,0,cols,rows).data;
+var ink=CODE2IDX[$('textColor').value];
+var cells=new Array(cols*rows);
+for(var i=0;i<cols*rows;i++){
+cells[i] = data[i*4] < 140? ink: -1;
+}
+consumeFree(); refreshStatus();
+setPattern(cols, rows, cells, '文字：'+text);
+toast('文字图纸已生成');
+});
+
+/* ================= 生成：二维码 ================= */
+$('genQrBtn').addEventListener('click', function(){
+if(!guardGenerate()) return;
+var content=$('qrInput').value.trim();
+if(!content){ toast('请先输入二维码内容'); return;}
+if(typeof qrcode==='undefined'){ toast('二维码组件还没加载好，请检查网络后重试'); return;}
+var qr=null;
+var types=[0,6,10,14,20,26,32,40];
+for(var ti=0; ti<types.length &&!qr; ti++){
+try{
+var q=qrcode(types[ti],'M');
+q.addData(content,'Byte');
+q.make();
+qr=q;
+}catch(err){ qr=null;}
+}
+if(!qr){ toast('内容太长了，换短一点的网址或文字'); return;}
+var n=qr.getModuleCount(), quiet=2, size=n+quiet*2;
+var ink=CODE2IDX[$('qrColor').value];
+var cells=new Array(size*size);
+for(var y=0;y<size;y++){
+for(var x=0;x<size;x++){
+var mx=x-quiet, my=y-quiet;
+var dark = mx>=0 && my>=0 && mx<n && my<n && qr.isDark(my,mx);
+cells[y*size+x] = dark? ink: CODE2IDX['H1'];
+}
+}
+consumeFree(); refreshStatus();
+setPattern(size, size, cells, '二维码图纸');
+toast('二维码图纸已生成，拼好后可扫码');
+});
+
+/* ================= 生成：空白画板 ================= */
+$('genBlankBtn').addEventListener('click', function(){
+if(!guardGenerate()) return;
+var w=Math.max(8, Math.min(100, parseInt($('blankW').value,10)||29));
+var h=Math.max(8, Math.min(100, parseInt($('blankH').value,10)||29));
+var cells=new Array(w*h);
+for(var i=0;i<cells.length;i++) cells[i]=-1;
+setPattern(w, h, cells, '空白画板 '+w+'×'+h);
+toast('空白画板已创建，选颜色开始涂吧');
+});
+
+/* ================= 下载图纸 ================= */
+$('downloadBtn').addEventListener('click', function(){
+var p=state.pattern; if(!p) return;
+if(!isMember()){
+toast('下载图纸需要先兑换卡密开通');
+switchPage('mine');
+return;
+}
+var cell = p.cols>60? 16: (p.cols>40? 20: 26);
+var pad=28, titleH=54;
+var counts={}, total=0;
+p.cells.forEach(function(idx){ if(idx>=0){ counts[idx]=(counts[idx]||0)+1; total++;}});
+var usedIdx=Object.keys(counts).map(Number).sort(function(a,b){ return counts[b]-counts[a];});
+var legendCols = Math.min(4, Math.max(1, Math.ceil(usedIdx.length/8)));
+var legendRows = Math.ceil(usedIdx.length/legendCols);
+var gridW=p.cols*cell, gridH=p.rows*cell;
+var legendW=legendCols*190;
+var W=Math.max(gridW, legendW)+pad*2;
+var legendH=legendRows*30+44;
+var H=titleH+gridH+legendH+pad;
+var cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+var ctx=cv.getContext('2d');
+ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#17202e'; ctx.textAlign='left'; ctx.textBaseline='middle';
+ctx.font='900 24px "Noto Sans SC",sans-serif';
+ctx.fillText(p.name, pad, pad+12);
+ctx.font='15px "Noto Sans SC",sans-serif'; ctx.fillStyle='#5b6a7f';
+ctx.fillText('尺寸 '+p.cols+' × '+p.rows+' 格 · 总珠子 '+total+' 颗 · 共 '+usedIdx.length+' 种颜色', pad, pad+40);
+var ox=pad+(W-pad*2-gridW)/2, oy=titleH+pad-8;
+ctx.textAlign='center';
+for(var y=0;y<p.rows;y++){
+for(var x=0;x<p.cols;x++){
+var idx=p.cells[y*p.cols+x];
+var px=ox+x*cell, py=oy+y*cell;
+if(idx>=0){
+ctx.fillStyle=PAL[idx].hex; ctx.fillRect(px,py,cell,cell);
+if(cell>=15){
+ctx.fillStyle=textOn(PAL[idx].hex);
+ctx.font='700 '+Math.floor(cell*0.4)+'px sans-serif';
+ctx.fillText(PAL[idx].code, px+cell/2, py+cell/2+0.5);
+}
+}
+ctx.strokeStyle='rgba(90,110,140,.35)'; ctx.lineWidth=1;
+ctx.strokeRect(px+0.5,py+0.5,cell-1,cell-1);
+}
+}
+var ly=oy+gridH+30;
+ctx.fillStyle='#17202e'; ctx.textAlign='left';
+ctx.font='900 18px "Noto Sans SC",sans-serif';
+ctx.fillText('珠子计数与颜色管理', pad, ly);
+ctx.font='14px "Noto Sans SC",sans-serif';
+usedIdx.forEach(function(idx2,i){
+var cx=pad+(i%legendCols)*190, cy=ly+26+Math.floor(i/legendCols)*30;
+ctx.fillStyle=PAL[idx2].hex; ctx.fillRect(cx,cy-9,18,18);
+ctx.strokeStyle='#c8d2e0'; ctx.strokeRect(cx+0.5,cy-9.5,17,17);
+ctx.fillStyle='#17202e';
+ctx.fillText(PAL[idx2].code+' '+counts[idx2]+' 颗', cx+26, cy);
+});
+var a=document.createElement('a');
+a.download=(p.name||'拼豆图纸')+'.png';
+a.href=cv.toDataURL('image/png');
+document.body.appendChild(a); a.click(); a.remove();
+toast('图纸已下载，去相册/下载文件夹查看');
+});
+
+/* ================= 作品 ================= */
+function patternThumb(p, w){
+var cv=document.createElement('canvas');
+var scale=w/p.cols;
+cv.width=w; cv.height=Math.max(10, Math.round(p.rows*scale));
+var ctx=cv.getContext('2d');
+ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+for(var y=0;y<p.rows;y++) for(var x=0;x<p.cols;x++){
+var idx=p.cells[y*p.cols+x];
+if(idx>=0){ ctx.fillStyle=PAL[idx].hex; ctx.fillRect(x*scale, y*scale, Math.ceil(scale), Math.ceil(scale));}
+}
+return cv.toDataURL('image/png');
+}
+$('saveWorkBtn').addEventListener('click', function(){
+if(!guardEdit()) return;
+var p=state.pattern; if(!p) return;
+state.works.unshift({
+name:p.name, cols:p.cols, rows:p.rows,
+cells:p.cells.slice(), thumb:patternThumb(p, 220)
+});
+renderWorks();
+toast('已保存到「作品」');
+});
+function renderWorks(){
+var grid=$('worksGrid'); grid.innerHTML='';
+$('worksEmpty').style.display = state.works.length? 'none': 'block';
+state.works.forEach(function(w, wi){
+var card=document.createElement('div'); card.className='work-card';
+var img=document.createElement('img'); img.src=w.thumb; img.alt=w.name;
+var inner=document.createElement('div'); inner.className='wc-in';
+inner.innerHTML='<div class="wc-name"></div><div class="wc-meta">'+w.cols+' × '+w.rows+' 格</div>';
+inner.querySelector('.wc-name').textContent=w.name;
+var del=document.createElement('button'); del.type='button'; del.className='wc-del'; del.textContent='删除';
+del.addEventListener('click', function(ev){
+ev.stopPropagation();
+state.works.splice(wi,1); renderWorks(); toast('已删除');
+});
+inner.appendChild(del);
+card.appendChild(img); card.appendChild(inner);
+card.addEventListener('click', function(){
+if(!guardEdit()) return;
+setPattern(w.cols, w.rows, w.cells.slice(), w.name);
+switchPage('home');
+toast('已打开作品，继续编辑吧');
+});
+grid.appendChild(card);
+});
+}
+
+/* ================= 图纸库（内置模板） ================= */
+var LIBRARY=[
+{ name:'爱心', map:[
+'.XX.XX.',
+'XXXXXXX',
+'XXXXXXX',
+'XXXXXXX',
+'.XXXXX.',
+'..XXX..',
+'...X...'
+], colors:{ X:'F9'}},
+{ name:'笑脸', map:[
+'..XXXX..',
+'.XWWWWX.',
+'XWWXXWWX',
+'XWWXXWWX',
+'WWWWWWWW',
+'XWXXXXWX',
+'.XWWWWX.',
+'..XXXX..'
+], colors:{ X:'H7', W:'A3'}},
+{ name:'小星星', map:[
+'.....X.....',
+'....XXX....',
+'....XXX....',
+'.XXXXXXXXX.',
+'..XXXXXXX..',
+'...XXXXX...',
+'...XX.XX...',
+'..XX...XX..',
+'..X.....X..'
+], colors:{ X:'A3'}},
+{ name:'草莓', map:[
+'....GG....',
+'...GGGG...',
+'..RRRRRR..',
+'.RWRWRRWR.',
+'.RRRRRRRR.',
+'.RWRRRWR..',
+'..RRRRRR..',
+'...R..R...'
+], colors:{ G:'B4', R:'F9', W:'E2'}},
+{ name:'小猫脸', map:[
+'X........X',
+'XX......XX',
+'XWWWWWWWWX',
+'WWWKWWKWWW',
+'WWWWWWWWWW',
+'WWWWPPWWWW',
+'WWWWWWWWWW',
+'.WWWWWWWW.',
+'..WWWWWW..'
+], colors:{ X:'H7', W:'H10', K:'H7', P:'E4'}},
+{ name:'彩虹', map:[
+'....RRRR....',
+'..RROOOORR..',
+'.ROOYYYYOOR.',
+'.OYYGGGGBBY.',
+'OYGG....BBY.',
+'OGG......BB.'
+], colors:{ R:'F9', O:'A5', Y:'A3', G:'B3', B:'C3'}}
+];
+function renderLibrary(){
+var grid=$('libGrid'); grid.innerHTML='';
+LIBRARY.forEach(function(item){
+var rows=item.map.length, cols=item.map[0].length;
+var cells=new Array(cols*rows);
+for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
+var ch=item.map[y].charAt(x);
+cells[y*cols+x] = (ch==='.'||!item.colors[ch])? -1: CODE2IDX[item.colors[ch]];
+}
+var tmp={ cols:cols, rows:rows, cells:cells};
+var card=document.createElement('button');
+card.type='button'; card.className='work-card';
+var img=document.createElement('img'); img.src=patternThumb(tmp,220); img.alt=item.name+'图纸';
+var inner=document.createElement('div'); inner.className='wc-in';
+inner.innerHTML='<div class="wc-name"></div><div class="wc-meta">'+cols+' × '+rows+' 格 · 点开编辑</div>';
+inner.querySelector('.wc-name').textContent=item.name;
+card.appendChild(img); card.appendChild(inner);
+card.addEventListener('click', function(){
+if(!guardEdit()) return;
+setPattern(cols, rows, cells.slice(), item.name);
+switchPage('home');
+toast('已打开「'+item.name+'」，可以改颜色啦');
+});
+grid.appendChild(card);
+});
+}
+
+/* ================= 卡密：生成与校验 ================= */
+var ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+var SECRET='PD·拼豆·2026';
+function checksum(payload){
+var s=SECRET+payload, h1=0, h2=0;
+for(var i=0;i<s.length;i++){
+var c=s.charCodeAt(i);
+h1=(h1*31+c)%9973;
+h2=(h2*17+c*(i+3))%7919;
+}
+return ALPHABET.charAt(h1%ALPHABET.length)+ALPHABET.charAt(h2%ALPHABET.length);
+}
+function makeCode(type){
+var payload='';
+for(var i=0;i<8;i++) payload+=ALPHABET.charAt(Math.floor(Math.random()*ALPHABET.length));
+var full=TYPE_INFO[type].prefix+payload;
+return TYPE_INFO[type].prefix+'-'+payload.slice(0,4)+'-'+payload.slice(4)+'-'+checksum(full);
+}
+function parseCode(raw){
+var s=(raw||'').toUpperCase().replace(/[\s-]/g,'');
+var type=null;
+['perm','week','day'].forEach(function(t){
+if(s.indexOf(TYPE_INFO[t].prefix)===0) type=t;
+});
+if(!type) return null;
+var body=s.slice(TYPE_INFO[type].prefix.length);
+if(body.length!==10) return null;
+for(var i=0;i<body.length;i++) if(ALPHABET.indexOf(body.charAt(i))<0) return null;
+var payload=body.slice(0,8), chk=body.slice(8);
+if(checksum(TYPE_INFO[type].prefix+payload)!==chk) return null;
+return { type:type, normalized:TYPE_INFO[type].prefix+'-'+payload.slice(0,4)+'-'+payload.slice(4)+'-'+chk};
+}
+
+/* ================= 卡密兑换 ================= */
+$('redeemBtn').addEventListener('click', function(){
+var msg=$('redeemMsg');
+var raw=$('cardInput').value.trim();
+msg.className='msg';
+if(!raw){ msg.className='msg err'; msg.textContent='请先输入卡密。'; return;}
+var parsed=parseCode(raw);
+if(!parsed){
+msg.className='msg err';
+msg.textContent='卡密不正确：请检查有没有输错、漏字，或者把空格一起复制进来了。卡密格式是 PD 开头共 15 个字符。';
+return;
+}
+if(state.usedCodes[parsed.normalized]){
+msg.className='msg err';
+msg.textContent='这张卡密已经兑换过了，一张卡只能用一次。如有问题请联系客服。';
+return;
+}
+state.usedCodes[parsed.normalized]=true;
+state.cards.forEach(function(c){ if(c.code===parsed.normalized) c.used=true;});
+var info=TYPE_INFO[parsed.type];
+if(parsed.type==='perm'){
+state.memberType='perm'; state.memberExpire=0;
+}else{
+var base = isMember() && state.memberType!=='perm'? state.memberExpire: Date.now();
+state.memberType=parsed.type;
+state.memberExpire=base + info.days*24*3600*1000;
+}
+$('cardInput').value='';
+msg.className='msg ok';
+msg.textContent = parsed.type==='perm'
+? '兑换成功！永久使用权已开通，生成和下载都不限次数。'
+: '兑换成功！'+info.name+'已开通，到期时间 '+fmtTime(state.memberExpire)+'，期间不限次数使用。';
+refreshStatus(); renderAdminCards();
+toast('兑换成功，已开通'+info.name);
+});
+
+/* ================= 管理员后台 ================= */
+var ADMIN_PWD='admin888';
+$('adminUnlockBtn').addEventListener('click', function(){
+var msg=$('adminMsg');
+if($('adminPwd').value===ADMIN_PWD){
+state.admin=true;
+$('adminLock').hidden=true;
+$('adminPanel').hidden=false;
+renderAdminCards();
+toast('已进入管理员后台');
+}else{
+msg.className='msg err'; msg.textContent='密码不正确，请重新输入。';
+}
+});
+$('genCardsBtn').addEventListener('click', function(){
+var type=$('genType').value;
+var count=Math.max(1, Math.min(100, parseInt($('genCount').value,10)||10));
+var made={};
+for(var i=0;i<count;i++){
+var code=makeCode(type);
+if(made[code] || state.cards.some(function(c){ return c.code===code;})){ i--; continue;}
+made[code]=true;
+state.cards.unshift({ code:code, type:type, used:false});
+}
+renderAdminCards();
+toast('已生成 '+count+' 张'+TYPE_INFO[type].name);
+});
+function renderAdminCards(){
+if(!state.admin) return;
+var filter=$('cardFilter').value;
+var list=$('codeList'); list.innerHTML='';
+var total=state.cards.length;
+var unused=state.cards.filter(function(c){ return!c.used;}).length;
+$('adminStats').innerHTML='共 <b>'+total+'</b> 张 · 未使用 <b>'+unused+'</b> 张 · 已使用 <b>'+(total-unused)+'</b> 张';
+var shown=state.cards.filter(function(c){
+if(filter==='all') return true;
+if(filter==='unused') return!c.used;
+if(filter==='used') return c.used;
+return c.type===filter;
+});
+if(!shown.length){
+list.innerHTML='<div style="color:var(--ink2);font-size:13px;padding:8px 2px">这里还没有卡密，上面选好类型和数量，点「批量生成卡密」。</div>';
+return;
+}
+shown.forEach(function(c){
+var row=document.createElement('div'); row.className='code-row';
+var badgeCls = c.type==='day'?'day':(c.type==='week'?'week':'perm');
+row.innerHTML='<code></code><span class="badge '+badgeCls+'">'+TYPE_INFO[c.type].name+'</span>'+
+(c.used?'<span class="badge used">已使用</span>':'<span class="badge perm">未使用</span>');
+row.querySelector('code').textContent=c.code;
+if(!c.used){
+var cp=document.createElement('button'); cp.type='button'; cp.className='mini-btn'; cp.textContent='复制';
+cp.addEventListener('click', function(){ copyText(c.code, '卡密已复制');});
+var del=document.createElement('button'); del.type='button'; del.className='mini-btn'; del.textContent='删除';
+del.addEventListener('click', function(){
+state.cards=state.cards.filter(function(x){ return x.code!==c.code;});
+renderAdminCards(); toast('已删除该卡密');
+});
+row.appendChild(cp); row.appendChild(del);
+}
+list.appendChild(row);
+});
+}
+$('cardFilter').addEventListener('change', renderAdminCards);
+function copyText(text, okMsg){
+function done(){ toast(okMsg||'已复制');}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done();});
+}else{ fallbackCopy(text); done();}
+}
+function fallbackCopy(text){
+var ta=document.createElement('textarea');
+ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand('copy');}catch(e){}
+ta.remove();
+}
+$('copyAllBtn').addEventListener('click', function(){
+var codes=state.cards.filter(function(c){ return!c.used;}).map(function(c){ return c.code;});
+if(!codes.length){ toast('没有未使用的卡密'); return;}
+copyText(codes.join('\n'), '已复制 '+codes.length+' 张未使用卡密');
+});
+$('exportBtn').addEventListener('click', function(){
+if(!state.cards.length){ toast('还没有卡密可导出'); return;}
+var lines=['拼豆图纸生成器卡密列表','导出时间：'+fmtTime(Date.now()),''];
+['day','week','perm'].forEach(function(t){
+var arr=state.cards.filter(function(c){ return c.type===t;});
+if(!arr.length) return;
+lines.push('');
+arr.forEach(function(c){ lines.push(c.code+(c.used?'（已使用）':'（未使用）'));});
+lines.push('');
+});
+var blob=new Blob([lines.join('\n')], { type:'text/plain;charset=utf-8'});
+var a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download='拼豆卡密列表.txt';
+document.body.appendChild(a); a.click(); a.remove();
+setTimeout(function(){ URL.revokeObjectURL(a.href);}, 4000);
+toast('卡密列表已导出');
+});
+$('delUnusedBtn').addEventListener('click', function(){
+var n=state.cards.filter(function(c){ return!c.used;}).length;
+if(!n){ toast('没有未使用的卡密'); return;}
+state.cards=state.cards.filter(function(c){ return c.used;});
+renderAdminCards();
+toast('已删除 '+n+' 张未使用卡密');
+});
+
+/* ================= 初始化 ================= */
+buildPalette();
+renderWorks();
+renderLibrary();
+refreshStatus();
+</script>
+</body>
+</html>
